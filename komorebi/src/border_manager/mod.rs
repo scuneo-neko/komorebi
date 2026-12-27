@@ -215,6 +215,10 @@ pub fn handle_notifications(wm: Arc<Mutex<WindowManager>>) -> color_eyre::Result
         let state = wm.lock();
         let is_paused = state.is_paused;
         let focused_monitor_idx = state.focused_monitor_idx();
+        // There may be no focused monitor while displays are disconnected (e.g. during sleep)
+        if state.focused_workspace().is_err() {
+            continue 'receiver;
+        }
         let focused_workspace_idx =
             state.monitors.elements()[focused_monitor_idx].focused_workspace_idx();
         let monitors = state.monitors.clone();

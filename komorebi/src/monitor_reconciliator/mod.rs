@@ -706,7 +706,12 @@ where
 
                     let post_removal_monitor_count = wm.monitors().len();
                     let focused_monitor_idx = wm.focused_monitor_idx();
-                    if focused_monitor_idx >= post_removal_monitor_count {
+                    if post_removal_monitor_count == 0 {
+                        // Every known monitor is gone (Windows swaps them for a placeholder
+                        // display during sleep). `focus_monitor` would fail with no monitors,
+                        // so reset the index for whichever monitor gets added below.
+                        wm.monitors.focus(0);
+                    } else if focused_monitor_idx >= post_removal_monitor_count {
                         wm.focus_monitor(0)?;
                     }
 
@@ -749,7 +754,6 @@ where
                     let offset = wm.work_area_offset;
                     let mouse_follows_focus = wm.mouse_follows_focus;
                     let focused_monitor_idx = wm.focused_monitor_idx();
-                    let focused_workspace_idx = wm.focused_workspace_idx()?;
 
                     // Look in the updated state for new monitors
                     for (i, m) in wm.monitors_mut().iter_mut().enumerate() {
@@ -945,8 +949,19 @@ where
 
                                 // Restore windows from new monitor and update the focused
                                 // workspace
-                                m.load_focused_workspace(mouse_follows_focus)?;
-                                m.update_focused_workspace(offset)?;
+                                //
+                                // Win32 calls can fail transiently right after waking up. Don't
+                                // bail out here: the remaining monitors would never get their
+                                // cached workspaces back, since they won't be "new" next time.
+                                if let Err(error) = m
+                                    .load_focused_workspace(mouse_follows_focus)
+                                    .and_then(|()| m.update_focused_workspace(offset))
+                                {
+                                    tracing::warn!(
+                                        "could not show the focused workspace of restored monitor {}: {error}",
+                                        m.device_id
+                                    );
+                                }
                             }
 
                             // Entries in the cache should only be used once; remove the entry there was a cache hit
@@ -959,7 +974,13 @@ where
                     // Refocus the previously focused monitor since the code above might
                     // steal the focus away.
                     wm.focus_monitor(focused_monitor_idx)?;
-                    wm.focus_workspace(focused_workspace_idx)?;
+                    // Read the index after the cache was applied, to keep the restored workspace
+                    let focused_workspace_idx = wm.focused_workspace_idx()?;
+                    if let Err(error) = wm.focus_workspace(focused_workspace_idx) {
+                        tracing::warn!(
+                            "could not refocus workspace after adding monitors: {error}"
+                        );
+                    }
                 }
 
                 let final_count = wm.monitors().len();
