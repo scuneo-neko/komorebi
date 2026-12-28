@@ -297,12 +297,16 @@ impl WindowManager {
                             let container_padding = workspace.container_padding;
                             let workspace_padding = workspace.workspace_padding;
                             let layout_options = workspace.layout_options;
+                            // custom: dumped states don't include it, and the reconciliator needs it to
+                            // bring workspace rules back when a monitor is reconnected
+                            let workspace_config = workspace.workspace_config.take();
 
                             *workspace = state_workspace.clone();
 
                             workspace.container_padding = container_padding;
                             workspace.workspace_padding = workspace_padding;
                             workspace.layout_options = layout_options;
+                            workspace.workspace_config = workspace_config;
 
                             if was_focused {
                                 focused_workspace = workspace_idx;
@@ -327,12 +331,16 @@ impl WindowManager {
                             let container_padding = workspace.container_padding;
                             let workspace_padding = workspace.workspace_padding;
                             let layout_options = workspace.layout_options;
+                            // custom: dumped states don't include it, and the reconciliator needs it to
+                            // bring workspace rules back when a monitor is reconnected
+                            let workspace_config = workspace.workspace_config.take();
 
                             *workspace = state_workspace.clone();
 
                             workspace.container_padding = container_padding;
                             workspace.workspace_padding = workspace_padding;
                             workspace.layout_options = layout_options;
+                            workspace.workspace_config = workspace_config;
 
                             if state_monitor.focused_workspace_idx() == workspace_idx {
                                 focused_workspace = workspace_idx;
